@@ -1,27 +1,16 @@
 #define WIN32_LEAN_AND_MEAN
-#include <winsock2.h>
 #include <windows.h>
 #include <commctrl.h>
-#include <process.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <wchar.h>
 #include "resource.h"
 #include "totp.h"
-#include "ntp.h"
 #include "storage.h"
 
-#define WM_APP_NTPDONE (WM_APP + 1)
 #define TIMER_TICK     1
-#define TIMER_RETRY    2
-#define RETRY_MS       30000
-/* On startup, retry quickly a few times before giving up on NTP, so there is
-   time to click "allow" in a firewall prompt. Codes stay hidden meanwhile. */
-#define STARTUP_TRIES  4
-#define QUICK_RETRY_MS 3000
 #define NO_COUNTER     ((unsigned __int64)-1)
-#define HIDDEN_COUNTER ((unsigned __int64)-2)
 #define WARN_SECONDS   5
 
 static HINSTANCE g_inst;
@@ -29,41 +18,23 @@ static HWND g_dlg, g_list;
 static HFONT g_listfont;
 static Account *g_acc;
 static int g_count;
-static Settings g_set;
 static Protection g_prot = { PROT_UNSET };
 
-static volatile LONG g_syncing;
-static int g_ntp_ok;               /* have we ever synced this session */
-static int g_first_done;           /* startup sync finished (ok or gave up) */
-static int g_failed_tries;         /* failed startup attempts */
-static __int64 g_ntp_offset;
-static wchar_t g_ntp_server[256];
 static __int64 g_last_clock_sec = -1;
 
-/* ---------- time ---------- */
+/* ---------- time ----------
+   No built-in NTP: the system clock is trusted as-is. Keep it synced with an
+   external tool (NetTime, w32time, ...). */
 
-static __int64 effective_offset(void)
+/* Current system time (UTC) in milliseconds since the Unix epoch. */
+static __int64 now_ms(void)
 {
-    return g_ntp_ok ? g_ntp_offset : (__int64)g_set.manual_offset_ms;
-}
-
-static __int64 now_corrected_ms(void)
-{
-    return unix_now_ms() + effective_offset();
-}
-
-/* Until the first sync attempt finishes we don't trust the local clock, so
-   codes stay hidden instead of showing (and copying) wrong ones. */
-static int codes_ready(void)
-{
-    return g_ntp_ok || g_first_done;
-}
-
-/* Codes are showing but no NTP server has confirmed the time this run, so
-   they rely on the PC's clock (and time zone) being right. */
-static int unsynced(void)
-{
-    return !g_ntp_ok && g_first_done;
+    FILETIME ft;
+    ULARGE_INTEGER u;
+    GetSystemTimeAsFileTime(&ft);
+    u.LowPart = ft.dwLowDateTime;
+    u.HighPart = ft.dwHighDateTime;
+    return (__int64)((u.QuadPart - 116444736000000000ULL) / 10000ULL);
 }
 
 static void code_text(const Account *a, unsigned __int64 counter, int spaced, wchar_t *out, int outlen)
@@ -91,10 +62,10 @@ static void set_status(const wchar_t *fmt, ...)
     SetDlgItemTextW(g_dlg, IDC_STATUS, buf);
 }
 
-static void update_clock(__int64 now_ms)
+static void update_clock(__int64 t)
 {
-    wchar_t buf[256], src[300];
-    __int64 sec = now_ms / 1000, off = effective_offset();
+    wchar_t buf[256];
+    __int64 sec = t / 1000;
     ULARGE_INTEGER u;
     FILETIME ft, lft;
     SYSTEMTIME st, ust;
@@ -102,50 +73,27 @@ static void update_clock(__int64 now_ms)
     if (sec == g_last_clock_sec) return;
     g_last_clock_sec = sec;
 
-    u.QuadPart = (unsigned __int64)now_ms * 10000ULL + 116444736000000000ULL;
+    u.QuadPart = (unsigned __int64)t * 10000ULL + 116444736000000000ULL;
     ft.dwLowDateTime = u.LowPart;
     ft.dwHighDateTime = u.HighPart;
     FileTimeToSystemTime(&ft, &ust);
     FileTimeToLocalFileTime(&ft, &lft);
     FileTimeToSystemTime(&lft, &st);
 
-    if (g_ntp_ok)
-        _snwprintf(src, 300, L"NTP: %s", g_ntp_server);
-    else if (g_syncing || !g_first_done)
-        lstrcpyW(src, L"syncing...");
-    else if (g_set.manual_offset_ms)
-        lstrcpyW(src, L"NOT SYNCED, saved offset");
-    else
-        lstrcpyW(src, L"NOT SYNCED, local clock");
-    src[299] = 0;
-
     /* UTC is what the codes use: a wrong time zone shows up here even when
        the local time looks right. */
-    _snwprintf(buf, 256, L"Time: %04u-%02u-%02u %02u:%02u:%02u  (UTC %02u:%02u)   Offset: %+.3f s  (%s)",
+    _snwprintf(buf, 256, L"Time: %04u-%02u-%02u %02u:%02u:%02u  (UTC %02u:%02u)   (system clock)",
                st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond,
-               ust.wHour, ust.wMinute, (double)off / 1000.0, src);
+               ust.wHour, ust.wMinute);
     buf[255] = 0;
     SetDlgItemTextW(g_dlg, IDC_CLOCK, buf);
 }
 
 static void tick(void)
 {
-    __int64 now = now_corrected_ms();
+    __int64 now = now_ms();
     unsigned __int64 secs = (unsigned __int64)now / 1000;
     int i;
-
-    if (!codes_ready()) {
-        for (i = 0; i < g_count; i++) {
-            if (g_acc[i].ui_counter != HIDDEN_COUNTER) {
-                ListView_SetItemText(g_list, i, 1, L"syncing...");
-                ListView_SetItemText(g_list, i, 2, L"");
-                g_acc[i].ui_counter = HIDDEN_COUNTER;
-                g_acc[i].ui_remain = -1;
-            }
-        }
-        update_clock(now);
-        return;
-    }
 
     for (i = 0; i < g_count; i++) {
         Account *a = &g_acc[i];
@@ -260,12 +208,8 @@ static void copy_selected(void)
         set_status(L"Select an account first.");
         return;
     }
-    if (!codes_ready()) {
-        set_status(L"Still checking the time - wait a moment.");
-        return;
-    }
     a = &g_acc[i];
-    now = now_corrected_ms();
+    now = now_ms();
     secs = (unsigned __int64)now / 1000;
     code_text(a, secs / (unsigned)a->period, 0, code, 32);
     if (set_clipboard(g_dlg, code))
@@ -304,83 +248,6 @@ static void remove_selected(void)
     save_or_warn();
     refresh_list(i);
     set_status(L"Account removed.");
-}
-
-/* ---------- NTP ---------- */
-
-typedef struct {
-    HWND hwnd;
-    wchar_t servers[1024];
-} SyncArgs;
-
-static unsigned __stdcall sync_thread(void *p)
-{
-    SyncArgs *args = (SyncArgs *)p;
-    NtpResult *r = (NtpResult *)calloc(1, sizeof(NtpResult));
-    ntp_sync(args->servers, r);
-    if (!PostMessageW(args->hwnd, WM_APP_NTPDONE, 0, (LPARAM)r))
-        free(r);
-    free(args);
-    return 0;
-}
-
-static void start_sync(void)
-{
-    SyncArgs *args;
-    uintptr_t th;
-
-    if (InterlockedExchange(&g_syncing, 1)) return;
-    args = (SyncArgs *)calloc(1, sizeof(SyncArgs));
-    args->hwnd = g_dlg;
-    lstrcpynW(args->servers, g_set.servers, 1024);
-    EnableWindow(GetDlgItem(g_dlg, IDC_RESYNC), FALSE);
-    set_status(L"Checking time with NTP server...");
-    g_last_clock_sec = -1;
-
-    th = _beginthreadex(NULL, 0, sync_thread, args, 0, NULL);
-    if (!th) {
-        free(args);
-        InterlockedExchange(&g_syncing, 0);
-        EnableWindow(GetDlgItem(g_dlg, IDC_RESYNC), TRUE);
-        set_status(L"Could not start NTP thread.");
-        return;
-    }
-    CloseHandle((HANDLE)th);
-}
-
-static void sync_done(NtpResult *r)
-{
-    InterlockedExchange(&g_syncing, 0);
-    EnableWindow(GetDlgItem(g_dlg, IDC_RESYNC), TRUE);
-    KillTimer(g_dlg, TIMER_RETRY);
-
-    if (r->ok) {
-        g_ntp_ok = 1;
-        g_first_done = 1;
-        g_ntp_offset = r->offset_ms;
-        lstrcpynW(g_ntp_server, r->server, 256);
-        /* remember it as the fallback for runs where NTP can't be reached */
-        if (r->offset_ms > -86400000 && r->offset_ms < 86400000) {
-            g_set.manual_offset_ms = (int)r->offset_ms;
-            settings_save_offset(&g_set);
-        }
-        set_status(L"Time synced with %s: your clock is off by %+.3f s (round trip %d ms).",
-                   r->server, (double)r->offset_ms / 1000.0, (int)r->delay_ms);
-    } else if (g_ntp_ok) {
-        set_status(L"NTP failed (%s). Keeping the previous offset from %s.", r->error, g_ntp_server);
-    } else if (!g_first_done && ++g_failed_tries < STARTUP_TRIES) {
-        set_status(L"NTP try %d/%d failed, retrying in %d s. Allow it if your firewall asks. (%s)",
-                   g_failed_tries, STARTUP_TRIES, QUICK_RETRY_MS / 1000, r->error);
-        SetTimer(g_dlg, TIMER_RETRY, QUICK_RETRY_MS, NULL);
-    } else {
-        g_first_done = 1;
-        set_status(L"NTP failed: codes use your PC clock%s. Check its time and time zone. Retry every %d s. (%s)",
-                   g_set.manual_offset_ms ? L" + saved offset" : L"",
-                   RETRY_MS / 1000, r->error);
-        SetTimer(g_dlg, TIMER_RETRY, RETRY_MS, NULL);
-    }
-    free(r);
-    invalidate_codes();
 }
 
 /* ---------- flicker-free labels ----------
@@ -462,7 +329,6 @@ static Anchor g_anchors[] = {
     { IDC_ADD,      A_MOVEX },
     { IDC_EDIT,     A_MOVEX },
     { IDC_REMOVE,   A_MOVEX },
-    { IDC_RESYNC,   A_MOVEX },
     { IDC_SETTINGS, A_MOVEX },
     { IDC_CLOCK,    A_MOVEY | A_GROWX },
     { IDC_STATUS,   A_MOVEY | A_GROWX },
@@ -812,19 +678,10 @@ static INT_PTR CALLBACK settings_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
     (void)lp;
     switch (msg) {
     case WM_INITDIALOG:
-        SendDlgItemMessageW(h, IDC_SERVERS, EM_LIMITTEXT, 1023, 0);
-    {
-        wchar_t num[32];
-        SendDlgItemMessageW(h, IDC_OFFSET, EM_LIMITTEXT, 16, 0);
-        SetDlgItemTextW(h, IDC_SERVERS, g_set.servers);
-        _snwprintf(num, 32, L"%.3f", (double)g_set.manual_offset_ms / 1000.0);
-        num[31] = 0;
-        SetDlgItemTextW(h, IDC_OFFSET, num);
         s_newprot = g_prot;
         if (s_newprot.mode == PROT_UNSET) s_newprot.mode = PROT_DPAPI;
         prot_ui(h);
         return TRUE;
-    }
 
     case WM_COMMAND:
         switch (LOWORD(wp)) {
@@ -850,20 +707,6 @@ static INT_PTR CALLBACK settings_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
             return TRUE;
         }
         if (LOWORD(wp) == IDOK) {
-            wchar_t num[32], *end;
-            double sec;
-            GetDlgItemTextW(h, IDC_OFFSET, num, 32);
-            for (end = num; *end; end++)
-                if (*end == L',') *end = L'.';   /* accept 1,5 as well as 1.5 */
-            sec = wcstod(num, &end);
-            while (*end == L' ') end++;
-            if (end == num || *end || sec < -86400.0 || sec > 86400.0) {
-                MessageBoxW(h, L"Fallback offset must be a number of seconds between "
-                               L"-86400 and 86400, for example -11.784.",
-                            L"Settings", MB_ICONEXCLAMATION);
-                SetFocus(GetDlgItem(h, IDC_OFFSET));
-                return TRUE;
-            }
             if (s_newprot.mode != PROT_PASSWORD) {
                 /* drop password keys we no longer need */
                 s_newprot.have_key = 0;
@@ -884,9 +727,6 @@ static INT_PTR CALLBACK settings_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
                     set_status(L"Accounts moved to %s.", storage_dir());
             }
             SecureZeroMemory(&s_newprot, sizeof(s_newprot));
-            GetDlgItemTextW(h, IDC_SERVERS, g_set.servers, 1024);
-            g_set.manual_offset_ms = (int)(sec * 1000.0 + (sec < 0 ? -0.5 : 0.5));
-            settings_save(&g_set);
             EndDialog(h, IDOK);
             return TRUE;
         }
@@ -974,7 +814,6 @@ static INT_PTR CALLBACK main_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         make_flicker_free(h, IDC_CLOCK);
         make_flicker_free(h, IDC_STATUS);
         layout_init(h);
-        start_sync();
         refresh_list(0);
         SetTimer(h, TIMER_TICK, 200, NULL);
         SetFocus(g_list);
@@ -983,26 +822,11 @@ static INT_PTR CALLBACK main_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
 
     case WM_TIMER:
         if (wp == TIMER_TICK) tick();
-        else if (wp == TIMER_RETRY) {
-            KillTimer(h, TIMER_RETRY);
-            start_sync();
-        }
         return TRUE;
 
     case WM_SIZE:
         if (wp != SIZE_MINIMIZED) layout(h, LOWORD(lp), HIWORD(lp));
         return TRUE;
-
-    case WM_CTLCOLORSTATIC: {
-        /* red clock and status lines while codes depend on the unsynced PC clock */
-        int id = GetDlgCtrlID((HWND)lp);
-        if ((id == IDC_CLOCK || id == IDC_STATUS) && unsynced()) {
-            SetTextColor((HDC)wp, RGB(200, 0, 0));
-            SetBkColor((HDC)wp, GetSysColor(COLOR_BTNFACE));
-            return (INT_PTR)GetSysColorBrush(COLOR_BTNFACE);
-        }
-        return FALSE;
-    }
 
     case WM_GETMINMAXINFO: {
         MINMAXINFO *mm = (MINMAXINFO *)lp;
@@ -1021,10 +845,6 @@ static INT_PTR CALLBACK main_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         }
         break;
     }
-
-    case WM_APP_NTPDONE:
-        sync_done((NtpResult *)lp);
-        return TRUE;
 
     case WM_COMMAND:
         switch (LOWORD(wp)) {
@@ -1053,18 +873,13 @@ static INT_PTR CALLBACK main_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         case IDC_REMOVE:
             remove_selected();
             return TRUE;
-        case IDC_RESYNC:
-            start_sync();
-            return TRUE;
         case IDC_SETTINGS:
-            if (DialogBoxParamW(g_inst, MAKEINTRESOURCEW(IDD_SETTINGS), h, settings_proc, 0) == IDOK)
-                start_sync();
+            DialogBoxParamW(g_inst, MAKEINTRESOURCEW(IDD_SETTINGS), h, settings_proc, 0);
             return TRUE;
         case IDCANCEL:
             /* Esc shouldn't close the app by accident; the close box still works */
             if (GetKeyState(VK_ESCAPE) < 0) return TRUE;
             KillTimer(h, TIMER_TICK);
-            KillTimer(h, TIMER_RETRY);
             EndDialog(h, 0);
             return TRUE;
         }
@@ -1076,7 +891,6 @@ static INT_PTR CALLBACK main_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show)
 {
     INITCOMMONCONTROLSEX icc;
-    WSADATA wsa;
     wchar_t err[512];
     HANDLE mutex;
     int rc;
@@ -1097,7 +911,6 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show)
     icc.dwSize = sizeof(icc);
     icc.dwICC = ICC_LISTVIEW_CLASSES;
     InitCommonControlsEx(&icc);
-    WSAStartup(MAKEWORD(2, 2), &wsa);
 
     if (!storage_init()) {
         MessageBoxW(NULL, L"Could not find a writable folder for the accounts file.", L"donkle", MB_ICONERROR);
@@ -1105,7 +918,6 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show)
     }
     if (!storage_has_accounts()) {
         if (!first_run()) {
-            WSACleanup();
             if (mutex) CloseHandle(mutex);
             return 0;
         }
@@ -1119,7 +931,6 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show)
                         ? L"Wrong password. Try again."
                         : L"Your accounts are protected with a master password. Enter it to unlock them.";
         if (DialogBoxParamW(inst, MAKEINTRESOURCEW(IDD_PASSWORD), NULL, password_proc, (LPARAM)&rq) != IDOK) {
-            WSACleanup();
             if (mutex) CloseHandle(mutex);
             return 0;
         }
@@ -1155,7 +966,6 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show)
         msg[1399] = 0;
         MessageBoxW(NULL, msg, L"donkle", moved ? MB_ICONINFORMATION : MB_ICONWARNING);
     }
-    settings_load(&g_set);
 
     DialogBoxParamW(inst, MAKEINTRESOURCEW(IDD_MAIN), NULL, main_proc, 0);
 
@@ -1166,7 +976,6 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show)
     SecureZeroMemory(&g_prot, sizeof(g_prot));
     storage_cleanup();
     if (g_listfont) DeleteObject(g_listfont);
-    WSACleanup();
     if (mutex) CloseHandle(mutex);
     return 0;
 }

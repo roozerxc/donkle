@@ -15,8 +15,7 @@ BEGIN
     PUSHBUTTON      "&Add...", IDC_ADD, 276, 25, 57, 14
     PUSHBUTTON      "&Edit...", IDC_EDIT, 276, 43, 57, 14
     PUSHBUTTON      "&Remove", IDC_REMOVE, 276, 61, 57, 14
-    PUSHBUTTON      "Re&sync time", IDC_RESYNC, 276, 88, 57, 14
-    PUSHBUTTON      "Se&ttings...", IDC_SETTINGS, 276, 106, 57, 14
+    PUSHBUTTON      "Se&ttings...", IDC_SETTINGS, 276, 88, 57, 14
     LTEXT           "", IDC_CLOCK, 7, 183, 326, 9, SS_NOPREFIX | SS_ENDELLIPSIS
     LTEXT           "", IDC_STATUS, 7, 195, 326, 9, SS_NOPREFIX | SS_ENDELLIPSIS
 END
@@ -39,27 +38,21 @@ BEGIN
     PUSHBUTTON      "Cancel", IDCANCEL, 193, 91, 50, 14
 END
 
-IDD_SETTINGS DIALOGEX 0, 0, 270, 232
+IDD_SETTINGS DIALOGEX 0, 0, 270, 143
 STYLE DS_SHELLFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "Settings"
 FONT 8, "MS Shell Dlg 2", 0, 0, 0x1
 BEGIN
-    LTEXT           "&NTP servers, tried in order (comma separated):", -1, 7, 7, 256, 8
-    EDITTEXT        IDC_SERVERS, 7, 18, 256, 14, ES_AUTOHSCROLL
-    LTEXT           "Use host, host:port, IPv4 or [IPv6]:port. ""gateway"" means your router (default gateway).", -1, 7, 35, 256, 17
-    LTEXT           "&Fallback clock offset if NTP fails (seconds):", -1, 7, 59, 200, 8
-    EDITTEXT        IDC_OFFSET, 210, 57, 53, 14, ES_AUTOHSCROLL
-    LTEXT           "Saved automatically after every successful sync. Your clock will drift from it over time.", -1, 7, 74, 256, 17
-    GROUPBOX        "Account file protection", -1, 7, 96, 256, 86
-    AUTORADIOBUTTON "&Windows account (DPAPI): only this Windows user on this PC", IDC_PROT_DPAPI, 14, 109, 244, 10, WS_GROUP | WS_TABSTOP
-    AUTORADIOBUTTON "&Master password: works on any PC, asked at every start", IDC_PROT_PASSWORD, 14, 124, 244, 10
-    AUTORADIOBUTTON "N&one: secrets saved as plain text (insecure)", IDC_PROT_NONE, 14, 139, 244, 10
-    LTEXT           "Anyone who can read accounts.dat can copy your 2FA secrets.", IDC_PROT_WARN, 26, 151, 232, 8, WS_GROUP
-    PUSHBUTTON      "C&hange master password...", IDC_CHANGEPW, 14, 163, 100, 14, WS_GROUP | WS_TABSTOP
-    LTEXT           "Saved in:", -1, 7, 191, 50, 8
-    EDITTEXT        IDC_DATAPATH, 60, 189, 203, 14, ES_AUTOHSCROLL | ES_READONLY
-    DEFPUSHBUTTON   "OK", IDOK, 159, 211, 50, 14
-    PUSHBUTTON      "Cancel", IDCANCEL, 213, 211, 50, 14
+    GROUPBOX        "Account file protection", -1, 7, 7, 256, 86
+    AUTORADIOBUTTON "&Windows account (DPAPI): only this Windows user on this PC", IDC_PROT_DPAPI, 14, 20, 244, 10, WS_GROUP | WS_TABSTOP
+    AUTORADIOBUTTON "&Master password: works on any PC, asked at every start", IDC_PROT_PASSWORD, 14, 35, 244, 10
+    AUTORADIOBUTTON "N&one: secrets saved as plain text (insecure)", IDC_PROT_NONE, 14, 50, 244, 10
+    LTEXT           "Anyone who can read accounts.dat can copy your 2FA secrets.", IDC_PROT_WARN, 26, 62, 232, 8, WS_GROUP
+    PUSHBUTTON      "C&hange master password...", IDC_CHANGEPW, 14, 74, 100, 14, WS_GROUP | WS_TABSTOP
+    LTEXT           "Saved in:", -1, 7, 102, 50, 8
+    EDITTEXT        IDC_DATAPATH, 60, 100, 203, 14, ES_AUTOHSCROLL | ES_READONLY
+    DEFPUSHBUTTON   "OK", IDOK, 159, 122, 50, 14
+    PUSHBUTTON      "Cancel", IDCANCEL, 213, 122, 50, 14
 END
 
 IDD_FIRSTRUN DIALOGEX 0, 0, 260, 180

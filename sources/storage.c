@@ -18,7 +18,6 @@
 #define PW_HEADER_LEN (HEADER_LEN + 4 + SALT_LEN + 16)
 #define MAC_LEN 20
 #define PBKDF2_ITERATIONS 300000   /* stored per file, so it can be raised later */
-#define DEFAULT_SERVERS L"gateway, pool.ntp.org, time.nist.gov"
 
 static wchar_t g_portdir[MAX_PATH];   /* next to the exe; "" if not writable */
 static wchar_t g_userdir[MAX_PATH];   /* %APPDATA%\donkle; "" if unknown */
@@ -497,38 +496,4 @@ done:
     free(text);
     if (out) { SecureZeroMemory(out, outlen); free(out); }
     return ok;
-}
-
-/* ---------- settings ---------- */
-
-void settings_load(Settings *s)
-{
-    GetPrivateProfileStringW(L"ntp", L"servers", DEFAULT_SERVERS, s->servers,
-                             sizeof(s->servers) / sizeof(s->servers[0]), g_inifile);
-    s->manual_offset_ms = 0;
-    settings_load_offset(s);
-}
-
-void settings_load_offset(Settings *s)
-{
-    wchar_t num[32];
-    double sec;
-    GetPrivateProfileStringW(L"ntp", L"fallback_offset", L"0", num, 32, g_inifile);
-    sec = _wtof(num);
-    if (sec < -86400.0 || sec > 86400.0) sec = 0;
-    s->manual_offset_ms = (int)(sec * 1000.0 + (sec < 0 ? -0.5 : 0.5));
-}
-
-void settings_save_offset(const Settings *s)
-{
-    wchar_t num[32];
-    _snwprintf(num, 32, L"%.3f", (double)s->manual_offset_ms / 1000.0);
-    num[31] = 0;
-    WritePrivateProfileStringW(L"ntp", L"fallback_offset", num, g_inifile);
-}
-
-void settings_save(const Settings *s)
-{
-    WritePrivateProfileStringW(L"ntp", L"servers", s->servers, g_inifile);
-    settings_save_offset(s);
 }

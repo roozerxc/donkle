@@ -9,7 +9,6 @@
 #define IDC_ADD         1002
 #define IDC_COPY        1003
 #define IDC_REMOVE      1004
-#define IDC_RESYNC      1005
 #define IDC_SETTINGS    1006
 #define IDC_CLOCK       1007
 #define IDC_STATUS      1008
@@ -20,8 +19,6 @@
 #define IDC_DIGITS      1103
 #define IDC_PERIOD      1104
 
-#define IDC_SERVERS     1201
-#define IDC_OFFSET      1202
 #define IDC_DATAPATH    1203
 
 /* must stay consecutive (CheckRadioButton) */

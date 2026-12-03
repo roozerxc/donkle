@@ -17,11 +17,6 @@ typedef struct {
     int ui_remain;
 } Account;
 
-typedef struct {
-    wchar_t servers[1024];
-    int manual_offset_ms;         /* used only when NTP fails; refreshed after each sync */
-} Settings;
-
 /* How accounts.dat is protected. */
 #define PROT_UNSET    (-1)
 #define PROT_NONE     0   /* plain text */
@@ -67,10 +62,5 @@ int accounts_save(const Account *acc, int count, const Protection *prot, wchar_t
 
 /* Picks a new random salt and derives keys from password (slow on purpose). */
 int protection_set_password(Protection *p, const wchar_t *password);
-
-void settings_load(Settings *s);
-void settings_save(const Settings *s);
-void settings_load_offset(Settings *s);
-void settings_save_offset(const Settings *s);
 
 #endif

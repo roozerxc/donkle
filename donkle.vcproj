@@ -181,10 +181,6 @@
 				>
 			</File>
 			<File
-				RelativePath=".\sources\ntp.c"
-				>
-			</File>
-			<File
 				RelativePath=".\sources\storage.c"
 				>
 			</File>
@@ -218,10 +214,6 @@
 			>
 			<File
 				RelativePath=".\include\aes.h"
-				>
-			</File>
-			<File
-				RelativePath=".\include\ntp.h"
 				>
 			</File>
 			<File
