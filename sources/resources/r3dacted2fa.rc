@@ -7,7 +7,7 @@ IDI_APP ICON "r3dacted2fa.ico"
 IDD_MAIN DIALOGEX 0, 0, 340, 210
 STYLE DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX
 EXSTYLE WS_EX_APPWINDOW
-CAPTION "donkle"
+CAPTION "Donkle"
 FONT 8, "MS Shell Dlg 2", 0, 0, 0x1
 BEGIN
     CONTROL         "", IDC_LIST, "SysListView32", LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS | LVS_NOSORTHEADER | WS_BORDER | WS_TABSTOP, 7, 7, 262, 170
@@ -97,11 +97,11 @@ BEGIN
     BEGIN
         BLOCK "040904b0"
         BEGIN
-            VALUE "FileDescription", "donkle"
+            VALUE "FileDescription", "Donkle"
             VALUE "FileVersion", "1.0.0.0"
-            VALUE "InternalName", "donkle"
+            VALUE "InternalName", "Donkle"
             VALUE "OriginalFilename", "donkle.exe"
-            VALUE "ProductName", "donkle"
+            VALUE "ProductName", "Donkle"
             VALUE "ProductVersion", "1.0.0.0"
         END
     END

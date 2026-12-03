@@ -586,7 +586,7 @@ static int prompt_new_password(HWND owner, Protection *p)
     SetCursor(old);
     SecureZeroMemory(rq.pw, sizeof(rq.pw));
     if (!ok)
-        MessageBoxW(owner, L"Cannot generate random data for password!", L"donkle", MB_ICONERROR);
+        MessageBoxW(owner, L"Cannot generate random data for password!", L"Donkle", MB_ICONERROR);
     return ok;
 }
 
@@ -595,7 +595,7 @@ static int confirm_no_protection(HWND owner)
     return MessageBoxW(owner, L"Without protection your 2FA secrets are saved as plain text in "
                               L"accounts.dat.\n\nAnyone or any program that can read that file can "
                               L"generate your codes. Turn protection off anyway?",
-                       L"donkle", MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) == IDYES;
+                       L"Donkle", MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) == IDYES;
 }
 
 /* ---------- first run: choose the protection ---------- */
@@ -900,7 +900,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show)
 
     mutex = CreateMutexW(NULL, FALSE, L"Local\\donkle.SingleInstance");
     if (mutex && GetLastError() == ERROR_ALREADY_EXISTS) {
-        HWND other = FindWindowW(L"#32770", L"donkle");
+        HWND other = FindWindowW(L"#32770", L"Donkle");
         if (other) {
             ShowWindow(other, SW_RESTORE);
             SetForegroundWindow(other);
@@ -913,7 +913,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show)
     InitCommonControlsEx(&icc);
 
     if (!storage_init()) {
-        MessageBoxW(NULL, L"Could not find a writable folder for the accounts file.", L"donkle", MB_ICONERROR);
+        MessageBoxW(NULL, L"Could not find a writable folder for the accounts file.", L"Donkle", MB_ICONERROR);
         return 1;
     }
     if (!storage_has_accounts()) {
@@ -943,7 +943,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show)
         wchar_t msg[1024];
         _snwprintf(msg, 1024, L"%s.\n\nFolder: %s\n\nThe file was left untouched.", err, storage_dir());
         msg[1023] = 0;
-        MessageBoxW(NULL, msg, L"donkle", MB_ICONERROR);
+        MessageBoxW(NULL, msg, L"Donkle", MB_ICONERROR);
         return 1;
     }
 
@@ -964,7 +964,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show)
             _snwprintf(msg, 1400, L"Your accounts should be moved to\n%s\nbut that failed:\n%s.\n\n"
                        L"They stay in %s for now.", storage_dir_for(g_prot.mode), err, before);
         msg[1399] = 0;
-        MessageBoxW(NULL, msg, L"donkle", moved ? MB_ICONINFORMATION : MB_ICONWARNING);
+        MessageBoxW(NULL, msg, L"Donkle", moved ? MB_ICONINFORMATION : MB_ICONWARNING);
     }
 
     DialogBoxParamW(inst, MAKEINTRESOURCEW(IDD_MAIN), NULL, main_proc, 0);
