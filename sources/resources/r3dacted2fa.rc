@@ -2,8 +2,6 @@
 #include <commctrl.h>
 #include "resource.h"
 
-CREATEPROCESS_MANIFEST_RESOURCE_ID RT_MANIFEST "r3dacted2fa.manifest"
-
 IDI_APP ICON "r3dacted2fa.ico"
 
 IDD_MAIN DIALOGEX 0, 0, 340, 210
