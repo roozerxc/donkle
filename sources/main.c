@@ -1,4 +1,3 @@
-/* r3dacted2FA - tiny TOTP authenticator for Windows XP and later. */
 #define WIN32_LEAN_AND_MEAN
 #include <winsock2.h>
 #include <windows.h>
@@ -281,7 +280,7 @@ static void save_or_warn(void)
 {
     wchar_t err[512];
     if (!accounts_save(g_acc, g_count, &g_prot, err, 512))
-        MessageBoxW(g_dlg, err, L"r3dacted2FA - save failed", MB_ICONERROR);
+        MessageBoxW(g_dlg, err, L"Save failed", MB_ICONERROR);
 }
 
 static void remove_selected(void)
@@ -712,8 +711,8 @@ static int prompt_new_password(HWND owner, Protection *p)
 
     memset(&rq, 0, sizeof(rq));
     rq.confirm = 1;
-    rq.prompt = L"Choose a master password. You'll need it every time r3dacted2FA starts. "
-                L"If you forget it, the accounts can't be recovered.";
+    rq.prompt = L"Choose a master password. You'll need it every time you open donkle "
+                L"If you forget it, the accounts can't be recovered. 2bad4u";
     if (DialogBoxParamW(g_inst, MAKEINTRESOURCEW(IDD_PASSWORD), owner, password_proc, (LPARAM)&rq) != IDOK)
         return 0;
     old = SetCursor(LoadCursorW(NULL, (LPCWSTR)IDC_WAIT));
@@ -721,7 +720,7 @@ static int prompt_new_password(HWND owner, Protection *p)
     SetCursor(old);
     SecureZeroMemory(rq.pw, sizeof(rq.pw));
     if (!ok)
-        MessageBoxW(owner, L"Could not generate random data for the password.", L"r3dacted2FA", MB_ICONERROR);
+        MessageBoxW(owner, L"Cannot generate random data for password!", L"donkle", MB_ICONERROR);
     return ok;
 }
 
@@ -730,7 +729,7 @@ static int confirm_no_protection(HWND owner)
     return MessageBoxW(owner, L"Without protection your 2FA secrets are saved as plain text in "
                               L"accounts.dat.\n\nAnyone or any program that can read that file can "
                               L"generate your codes. Turn protection off anyway?",
-                       L"r3dacted2FA", MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) == IDYES;
+                       L"donkle", MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) == IDYES;
 }
 
 /* ---------- first run: choose the protection ---------- */
@@ -780,7 +779,7 @@ static int first_run(void)
         if (mode == PROT_PASSWORD && !prompt_new_password(NULL, &g_prot)) continue;
         if (mode == PROT_NONE && !confirm_no_protection(NULL)) continue;
         if (!accounts_save(NULL, 0, &g_prot, err, 512)) {
-            MessageBoxW(NULL, err, L"r3dacted2FA - could not create accounts.dat", MB_ICONERROR);
+            MessageBoxW(NULL, err, L"Could not create accounts.dat!", MB_ICONERROR);
             return 0;
         }
         return 1;
@@ -877,7 +876,7 @@ static INT_PTR CALLBACK settings_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
                 wchar_t err[512], before[MAX_PATH];
                 lstrcpynW(before, storage_dir(), MAX_PATH);
                 if (!accounts_save(g_acc, g_count, &s_newprot, err, 512)) {
-                    MessageBoxW(h, err, L"r3dacted2FA - save failed", MB_ICONERROR);
+                    MessageBoxW(h, err, L"Save failed", MB_ICONERROR);
                     return TRUE;
                 }
                 g_prot = s_newprot;
@@ -1085,9 +1084,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show)
     (void)prev; (void)cmd; (void)show;
     g_inst = inst;
 
-    mutex = CreateMutexW(NULL, FALSE, L"Local\\r3dacted2FA.SingleInstance");
+    mutex = CreateMutexW(NULL, FALSE, L"Local\\donkle.SingleInstance");
     if (mutex && GetLastError() == ERROR_ALREADY_EXISTS) {
-        HWND other = FindWindowW(L"#32770", L"r3dacted2FA");
+        HWND other = FindWindowW(L"#32770", L"donkle");
         if (other) {
             ShowWindow(other, SW_RESTORE);
             SetForegroundWindow(other);
@@ -1101,7 +1100,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show)
     WSAStartup(MAKEWORD(2, 2), &wsa);
 
     if (!storage_init()) {
-        MessageBoxW(NULL, L"Could not find a writable folder for the accounts file.", L"r3dacted2FA", MB_ICONERROR);
+        MessageBoxW(NULL, L"Could not find a writable folder for the accounts file.", L"donkle", MB_ICONERROR);
         return 1;
     }
     if (!storage_has_accounts()) {
@@ -1133,7 +1132,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show)
         wchar_t msg[1024];
         _snwprintf(msg, 1024, L"%s.\n\nFolder: %s\n\nThe file was left untouched.", err, storage_dir());
         msg[1023] = 0;
-        MessageBoxW(NULL, msg, L"r3dacted2FA", MB_ICONERROR);
+        MessageBoxW(NULL, msg, L"donkle", MB_ICONERROR);
         return 1;
     }
 
@@ -1149,12 +1148,12 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show)
                            ? L"They are protected with your Windows account, which only works for this "
                              L"user on this PC, so they're kept in your user profile."
                            : L"Files with a master password or no protection are portable, so they're "
-                             L"kept next to r3dacted2FA.exe.");
+                             L"kept next to donkle.exe.");
         else
             _snwprintf(msg, 1400, L"Your accounts should be moved to\n%s\nbut that failed:\n%s.\n\n"
                        L"They stay in %s for now.", storage_dir_for(g_prot.mode), err, before);
         msg[1399] = 0;
-        MessageBoxW(NULL, msg, L"r3dacted2FA", moved ? MB_ICONINFORMATION : MB_ICONWARNING);
+        MessageBoxW(NULL, msg, L"donkle", moved ? MB_ICONINFORMATION : MB_ICONWARNING);
     }
     settings_load(&g_set);
 

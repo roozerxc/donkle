@@ -47,12 +47,12 @@ typedef struct {
 #define STORAGE_BAD_PASSWORD  (-2)
 
 /* Finds the existing accounts.dat (next to the exe first, then in
-   %APPDATA%\r3dacted2FA). 0 if neither folder is usable. */
+   %APPDATA%\donkle). 0 if neither folder is usable. */
 int storage_init(void);
 const wchar_t *storage_dir(void);        /* folder in use now */
 int storage_has_accounts(void);          /* 0 on first run */
 int storage_portable(void);              /* the exe's folder is writable */
-/* Folder a file with this protection belongs in: %APPDATA%\r3dacted2FA for
+/* Folder a file with this protection belongs in: %APPDATA%\donkle for
    DPAPI, next to the exe (if writable) for a master password or none. */
 const wchar_t *storage_dir_for(int mode);
 void storage_cleanup(void);              /* at exit: drop an empty profile folder */

@@ -1,22 +1,3 @@
-/* Where accounts.dat lives depends on how it is protected:
-     PROT_DPAPI              %APPDATA%\r3dacted2FA, since only this Windows user
-                             can open it anyway
-     PROT_PASSWORD/PROT_NONE next to r3dacted2FA.exe (portable), or
-                             %APPDATA%\r3dacted2FA if that folder is read-only
-   Saving moves the file (and settings.ini, a plain INI file kept beside it)
-   when the protection changes.
-
-   accounts.dat layout:
-     "V2FAFILE" (8 bytes), version (1 byte, = 1), protection mode (1 byte), payload
-   payload by mode:
-     PROT_NONE      plain text
-     PROT_DPAPI     CryptProtectData blob (only this Windows user on this PC)
-     PROT_PASSWORD  iterations (4, big-endian) | salt (16) | iv (16) |
-                    AES-256-CTR ciphertext | HMAC-SHA1 (20) over everything before it
-   Files written by the first version have no header and are a bare DPAPI blob.
-
-   The plain text is "R3DACTED2FA 1\n" followed by one line per account:
-     name (UTF-8) TAB base32 secret TAB digits TAB period */
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <wincrypt.h>
@@ -29,7 +10,7 @@
 #include "totp.h"
 #include "aes.h"
 
-#define TEXT_MAGIC "R3DACTED2FA 1\n"
+#define TEXT_MAGIC "DONKLE 1\n"
 #define FILE_MAGIC "V2FAFILE"
 #define FILE_MAGIC_LEN 8
 #define FILE_VERSION 1
@@ -40,13 +21,13 @@
 #define DEFAULT_SERVERS L"gateway, pool.ntp.org, time.nist.gov"
 
 static wchar_t g_portdir[MAX_PATH];   /* next to the exe; "" if not writable */
-static wchar_t g_userdir[MAX_PATH];   /* %APPDATA%\r3dacted2FA; "" if unknown */
+static wchar_t g_userdir[MAX_PATH];   /* %APPDATA%\donkle; "" if unknown */
 static wchar_t g_dir[MAX_PATH];       /* where the files are now */
 static wchar_t g_accfile[MAX_PATH];
 static wchar_t g_inifile[MAX_PATH];
 static int g_found;                   /* accounts.dat exists in g_dir */
 
-static const char g_entropy[] = "r3dacted2FA-accounts-v1";
+static const char g_entropy[] = "donkle-accounts-v1";
 
 /* ---------- folders ---------- */
 
@@ -63,7 +44,7 @@ static int dir_writable(const wchar_t *dir)
 {
     wchar_t probe[MAX_PATH];
     HANDLE h;
-    _snwprintf(probe, MAX_PATH, L"%s\\r3dacted2fa-write-test.tmp", dir);
+    _snwprintf(probe, MAX_PATH, L"%s\\donkle-write-test.tmp", dir);
     probe[MAX_PATH - 1] = 0;
     h = CreateFileW(probe, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS,
                     FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, NULL);
@@ -86,7 +67,7 @@ int storage_init(void)
     wchar_t exedir[MAX_PATH], *slash;
 
     if (SUCCEEDED(SHGetFolderPathW(NULL, CSIDL_APPDATA, NULL, 0, g_userdir)))
-        lstrcatW(g_userdir, L"\\r3dacted2FA");
+        lstrcatW(g_userdir, L"\\donkle");
     else
         g_userdir[0] = 0;
     if (GetModuleFileNameW(NULL, exedir, MAX_PATH) && (slash = wcsrchr(exedir, L'\\')) != NULL) {
@@ -152,10 +133,10 @@ static void derive_keys(const wchar_t *password, Protection *p)
     SecureZeroMemory(pw, sizeof(pw));
 
     /* split the master key into an AES key and a MAC key */
-    hmac_sha1(master, 20, (const unsigned char *)"r3dacted2fa-enc-1", 17, p->enc_key);
-    hmac_sha1(master, 20, (const unsigned char *)"r3dacted2fa-enc-2", 17, t);
+    hmac_sha1(master, 20, (const unsigned char *)"donkle-enc-1", 17, p->enc_key);
+    hmac_sha1(master, 20, (const unsigned char *)"donkle-enc-2", 17, t);
     memcpy(p->enc_key + 20, t, 12);
-    hmac_sha1(master, 20, (const unsigned char *)"r3dacted2fa-mac", 15, p->mac_key);
+    hmac_sha1(master, 20, (const unsigned char *)"donkle-mac", 15, p->mac_key);
     SecureZeroMemory(master, sizeof(master));
     SecureZeroMemory(t, sizeof(t));
     p->have_key = 1;
@@ -302,7 +283,7 @@ int accounts_load(Account **out, int *count, Protection *prot, const wchar_t *pa
     if (size >= HEADER_LEN && memcmp(data, FILE_MAGIC, FILE_MAGIC_LEN) == 0) {
         if (data[FILE_MAGIC_LEN] != FILE_VERSION) {
             free(data);
-            lstrcpynW(err, L"accounts.dat was written by a newer version of r3dacted2FA", errlen);
+            lstrcpynW(err, L"accounts.dat was written by a newer version of donkle", errlen);
             return STORAGE_ERROR;
         }
         mode = data[FILE_MAGIC_LEN + 1];
@@ -434,11 +415,11 @@ static int write_to_home(int mode, const unsigned char *data, DWORD len, wchar_t
     if (moving && file_in(target, L"accounts.dat")) {
         /* probably another copy's accounts: never overwrite them */
         _snwprintf(err, errlen, L"There is already an accounts.dat in %s (maybe from another copy of "
-                   L"r3dacted2FA). Move or delete it first, then try again", target);
+                   L"donkle). Move or delete it first, then try again", target);
         err[errlen - 1] = 0;
         return 0;
     }
-    CreateDirectoryW(target, NULL);   /* %APPDATA%\r3dacted2FA may not exist yet */
+    CreateDirectoryW(target, NULL);   /* %APPDATA%\donkle may not exist yet */
     if (!write_atomic(newacc, data, len, err, errlen)) return 0;
 
     if (moving) {
@@ -491,7 +472,7 @@ int accounts_save(const Account *acc, int count, const Protection *prot, wchar_t
         plain.cbData = (DWORD)textlen;
         ent.pbData = (BYTE *)g_entropy;
         ent.cbData = sizeof(g_entropy) - 1;
-        if (!CryptProtectData(&plain, L"r3dacted2FA accounts", &ent, NULL, NULL,
+        if (!CryptProtectData(&plain, L"accounts", &ent, NULL, NULL,
                               CRYPTPROTECT_UI_FORBIDDEN, &enc)) {
             set_err(err, errlen, L"Encrypting accounts failed");
             goto done;

@@ -7,7 +7,7 @@ IDI_APP ICON "r3dacted2fa.ico"
 IDD_MAIN DIALOGEX 0, 0, 340, 210
 STYLE DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX
 EXSTYLE WS_EX_APPWINDOW
-CAPTION "r3dacted2FA"
+CAPTION "donkle"
 FONT 8, "MS Shell Dlg 2", 0, 0, 0x1
 BEGIN
     CONTROL         "", IDC_LIST, "SysListView32", LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS | LVS_NOSORTHEADER | WS_BORDER | WS_TABSTOP, 7, 7, 262, 170
@@ -65,24 +65,24 @@ END
 IDD_FIRSTRUN DIALOGEX 0, 0, 260, 180
 STYLE DS_SHELLFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
 EXSTYLE WS_EX_APPWINDOW
-CAPTION "r3dacted2FA - protect your accounts"
+CAPTION "Configure secret protection"
 FONT 8, "MS Shell Dlg 2", 0, 0, 0x1
 BEGIN
-    LTEXT           "How should r3dacted2FA protect the 2FA secrets you add? You can change this later in Settings.", -1, 7, 7, 246, 17
-    AUTORADIOBUTTON "&Windows account (DPAPI)", IDC_PROT_DPAPI, 7, 30, 246, 10, WS_GROUP | WS_TABSTOP
-    LTEXT           "Only this Windows user on this PC can open them. Saved in your user profile (%APPDATA%\\r3dacted2FA), not next to the program.", -1, 19, 41, 234, 17, NOT WS_GROUP
+    LTEXT           "Which method of secret protection do you want to choose?", -1, 7, 7, 246, 17
+    AUTORADIOBUTTON "&Windows account (dpapi)", IDC_PROT_DPAPI, 7, 30, 246, 10, WS_GROUP | WS_TABSTOP
+    LTEXT           "Only this Windows user can open secrets. This is saved in %USERPROFILE%\\%APPDATA%\\donkle.", -1, 19, 41, 234, 17, NOT WS_GROUP
     AUTORADIOBUTTON "&Master password", IDC_PROT_PASSWORD, 7, 64, 246, 10
-    LTEXT           "Works on any PC; you type the password at every start. Portable: saved next to r3dacted2FA.exe.", -1, 19, 75, 234, 17, NOT WS_GROUP
+    LTEXT           "Transferable to any machine and can be kept portable on a USB flash stick or removable device.", -1, 19, 75, 234, 17, NOT WS_GROUP
     AUTORADIOBUTTON "N&one (insecure)", IDC_PROT_NONE, 7, 98, 246, 10
-    LTEXT           "Plain text, saved next to r3dacted2FA.exe. Anyone who can read the file can copy your secrets.", -1, 19, 109, 234, 17, NOT WS_GROUP
-    LTEXT           "This folder isn't writable, so every option saves in your user profile.", IDC_FR_NOTE, 7, 134, 246, 17, WS_GROUP
+    LTEXT           "Anyone can read your secrets. Be Careful", -1, 19, 109, 234, 17, NOT WS_GROUP
+    LTEXT           "Donkle cannot write in this folder, so secrets will be saved in the user folder instead.", IDC_FR_NOTE, 7, 134, 246, 17, WS_GROUP
     DEFPUSHBUTTON   "OK", IDOK, 149, 159, 50, 14, WS_GROUP
     PUSHBUTTON      "Exit", IDCANCEL, 203, 159, 50, 14
 END
 
 IDD_PASSWORD DIALOGEX 0, 0, 230, 104
 STYLE DS_SHELLFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "r3dacted2FA - master password"
+CAPTION "Set master password"
 FONT 8, "MS Shell Dlg 2", 0, 0, 0x1
 BEGIN
     LTEXT           "", IDC_PW_PROMPT, 7, 7, 216, 26
@@ -104,11 +104,11 @@ BEGIN
     BEGIN
         BLOCK "040904b0"
         BEGIN
-            VALUE "FileDescription", "r3dacted2FA authenticator"
+            VALUE "FileDescription", "donkle"
             VALUE "FileVersion", "1.0.0.0"
-            VALUE "InternalName", "r3dacted2FA"
-            VALUE "OriginalFilename", "r3dacted2FA.exe"
-            VALUE "ProductName", "r3dacted2FA"
+            VALUE "InternalName", "donkle"
+            VALUE "OriginalFilename", "donkle.exe"
+            VALUE "ProductName", "donkle"
             VALUE "ProductVersion", "1.0.0.0"
         END
     END
