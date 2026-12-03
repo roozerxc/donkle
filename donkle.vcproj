@@ -60,7 +60,7 @@
 			/>
 			<Tool
 				Name="VCLinkerTool"
-				AdditionalDependencies="comctl32.lib wsock32.lib iphlpapi.lib crypt32.lib"
+				AdditionalDependencies="comctl32.lib crypt32.lib"
 				GenerateDebugInformation="true"
 				TargetMachine="1"
 			/>
@@ -132,7 +132,7 @@
 			/>
 			<Tool
 				Name="VCLinkerTool"
-				AdditionalDependencies="comctl32.lib wsock32.lib iphlpapi.lib crypt32.lib"
+				AdditionalDependencies="comctl32.lib crypt32.lib"
 				GenerateDebugInformation="true"
 				OptimizeReferences="2"
 				EnableCOMDATFolding="2"
