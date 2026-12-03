@@ -954,7 +954,7 @@ static INT_PTR CALLBACK main_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         SendMessageW(h, WM_SETICON, ICON_SMALL, (LPARAM)LoadImageW(g_inst, MAKEINTRESOURCEW(IDI_APP),
                      IMAGE_ICON, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), LR_SHARED));
 
-        ListView_SetExtendedListViewStyle(g_list, LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER);
+        ListView_SetExtendedListViewStyle(g_list, LVS_EX_FULLROWSELECT);
         if (dlgfont && GetObjectW(dlgfont, sizeof(lf), &lf)) {
             lf.lfHeight = lf.lfHeight * 3 / 2;
             g_listfont = CreateFontIndirectW(&lf);
@@ -1096,7 +1096,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show)
     }
 
     icc.dwSize = sizeof(icc);
-    icc.dwICC = ICC_LISTVIEW_CLASSES | ICC_STANDARD_CLASSES;
+    icc.dwICC = ICC_LISTVIEW_CLASSES;
     InitCommonControlsEx(&icc);
     WSAStartup(MAKEWORD(2, 2), &wsa);
 
